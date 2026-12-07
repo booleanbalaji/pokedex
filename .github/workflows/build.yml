@@ -10,28 +10,48 @@ on:
 
 jobs:
   build:
+    name: build (${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    # The hosted runners no longer offer these older Pythons through
+    # actions/setup-python, so each job runs inside the official Docker image
+    # for its Python instead.
+    container: ${{ matrix.image }}
     strategy:
       matrix:
-        python-version: [2.7, 3.5, 3.7, 3.9, pypy3]
+        include:
+          - python-version: '2.7'
+            image: python:2.7
+            python: python
+          - python-version: '3.5'
+            image: python:3.5
+            python: python
+          - python-version: '3.7'
+            image: python:3.7
+            python: python
+          - python-version: '3.9'
+            image: python:3.9
+            python: python
+          - python-version: pypy3
+            image: pypy:3.9
+            python: pypy3
       # don't cancel every other job if one fails
       fail-fast: false
 
     steps:
-    - uses: actions/checkout@v2
-    - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v2
-      with:
-        python-version: ${{ matrix.python-version }}
+    - uses: actions/checkout@v5
+    - name: Trust the checkout
+      # The container runs as root but the workspace is owned by the runner
+      # user; git refuses to work in it without this.
+      run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
     - name: Install dependencies
       run: |
-        python -m pip install --upgrade pip
-        pip install pytest wheel
-        pip install -e .
+        ${{ matrix.python }} -m pip install --upgrade pip
+        ${{ matrix.python }} -m pip install pytest wheel
+        ${{ matrix.python }} -m pip install -e .
     - name: Set up pokedex
       run: pokedex setup -v
     - name: Test with pytest
-      run: pytest
+      run: ${{ matrix.python }} -m pytest
     - name: Dump database and check for differences
       run: |
         pokedex dump
