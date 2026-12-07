@@ -114,6 +114,15 @@ def test_markdown_string(session):
     assert md.as_html(extension=IdentifierTestExtension(session)) == (
             '<p><a href="move/thunderbolt">Thunderbolt</a> <a href="mechanic/paralysis">paralyzes</a> <a href="form/sky shaymin">Sky Shaymin</a>. <a href="pokemon/mewthree">mewthree</a> does not exist.</p>')
 
+@pytest.mark.parametrize('target', [u'pikachu', u'too many words'])
+def test_markdown_malformed_form_link(session, target):
+    # A form link needs exactly two words ("sky shaymin"); anything else is
+    # shown as plain text like any other unknown link, rather than raising.
+    en = util.get(session, tables.Language, u'en')
+    md = markdown.MarkdownString(u'[]{form:%s}' % target, session, en)
+    assert md.as_text() == target
+    assert md.as_html() == u'<p><span>%s</span></p>' % target
+
 def markdown_column_params():
     """Check all markdown values
 
