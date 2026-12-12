@@ -10,7 +10,27 @@ from .multilang import MultilangSession, MultilangScopedSession
 ENGLISH_ID = 9
 
 
-def connect(uri=None, session_args={}, engine_args={}, engine_prefix=''):
+def _add_query_param(uri, key, value):
+    """Append ``key=value`` to the query string of a database URI.
+
+    Uses ``&`` when the URI already has a query string, so an existing one
+    such as ``?ssl=true`` isn't turned into an invalid ``?ssl=true?key=value``.
+    """
+    separator = '&' if '?' in uri else '?'
+    return '%s%s%s=%s' % (uri, separator, key, value)
+
+
+def safe_url_string(url):
+    """Return a database URL as a string with any password masked.
+
+    ``str(url)`` includes the password in the SQLAlchemy versions pokedex
+    supports, so use this whenever a URL is printed or logged.
+    """
+    # repr() of a SQLAlchemy URL hides the password (as "***").
+    return repr(url)
+
+
+def connect(uri=None, session_args=None, engine_args=None, engine_prefix=''):
     """Connects to the requested URI.  Returns a session object.
 
     With the URI omitted, attempts to connect to a default SQLite database
@@ -19,6 +39,11 @@ def connect(uri=None, session_args={}, engine_args={}, engine_prefix=''):
     Calling this function also binds the metadata object to the created engine.
     """
 
+    # Copy the arguments so neither the caller's dicts nor anything shared
+    # between calls is modified below.
+    session_args = dict(session_args or {})
+    engine_args = dict(engine_args or {})
+
     # If we didn't get a uri, fall back to the default
     if uri is None:
         uri = engine_args.get(engine_prefix + 'url', None)
@@ -26,11 +51,11 @@ def connect(uri=None, session_args={}, engine_args={}, engine_prefix=''):
         uri = get_default_db_uri()
 
     ### Do some fixery for specific RDBMSes
-    if uri.startswith('mysql:'):
+    if uri.startswith(('mysql:', 'mysql+')):
         # MySQL uses latin1 for connections by default even if the server is
         # otherwise oozing with utf8; charset fixes this
         if 'charset' not in uri:
-            uri += '?charset=utf8'
+            uri = _add_query_param(uri, 'charset', 'utf8')
 
         # Tables should be InnoDB, in the event that we're creating them, and
         # use UTF-8 goddammit!
@@ -41,7 +66,7 @@ def connect(uri=None, session_args={}, engine_args={}, engine_prefix=''):
         # Oracle requires auto_setinputsizes=False (or at least a special
         # set of exclusions from it, which I don't know)
         if 'auto_setinputsizes' not in uri:
-            uri += '?auto_setinputsizes=FALSE'
+            uri = _add_query_param(uri, 'auto_setinputsizes', 'FALSE')
 
     ### Connect
     engine_args[engine_prefix + 'url'] = uri

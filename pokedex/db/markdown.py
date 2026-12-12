@@ -190,21 +190,31 @@ class PokedexLinkPattern(markdown.inlinepatterns.Pattern):
             url = self.factory.identifier_url(category, obj)
         else:
             session = self.session
+            query = None
             if table is tables.PokemonForm:
-                form_ident, pokemon_ident = target.split()
-                query = session.query(table)
-                query = query.filter(
-                        tables.PokemonForm.form_identifier == form_ident)
-                query = query.join(tables.PokemonForm.pokemon)
-                query = query.join(tables.Pokemon.species)
-                query = query.filter(
-                        tables.PokemonSpecies.identifier == pokemon_ident)
+                # Form links need both a form and a species identifier, as in
+                # {form:sky shaymin}.  Anything else can't name a form, so it
+                # falls through to the not-found case below instead of raising.
+                parts = target.split()
+                if len(parts) == 2:
+                    form_ident, pokemon_ident = parts
+                    query = session.query(table)
+                    query = query.filter(
+                            tables.PokemonForm.form_identifier == form_ident)
+                    query = query.join(tables.PokemonForm.pokemon)
+                    query = query.join(tables.Pokemon.species)
+                    query = query.filter(
+                            tables.PokemonSpecies.identifier == pokemon_ident)
             else:
                 query = session.query(table)
                 query = query.filter(table.identifier == target)
-            try:
-                obj = query.one()
-            except Exception:
+            obj = None
+            if query is not None:
+                try:
+                    obj = query.one()
+                except Exception:
+                    obj = None
+            if obj is None:
                 obj = name = target
                 url = self.factory.identifier_url(category, obj)
             else:

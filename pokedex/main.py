@@ -152,7 +152,8 @@ def get_session(args):
 
     if args.verbose:
         print("Connected to database %(engine)s (from %(got_from)s)"
-            % dict(engine=session.bind.url, got_from=got_from))
+            % dict(engine=pokedex.db.safe_url_string(session.bind.url),
+                   got_from=got_from))
 
     return session
 
